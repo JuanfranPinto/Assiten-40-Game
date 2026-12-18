@@ -135,7 +135,8 @@ contra dos:
     de captura.
     \item Los valores numéricos son A $=1$ y las cartas 2 a 7.
     J, Q y K no tienen valor numérico y participan solo en las
-    escaleras, cuyo orden es A, 2, \ldots, 7, J, Q, K.
+    escaleras, cuyo orden es A, 2, \ldots, 7, J, Q, K. Las
+    cartas 8, 9 y 10 no se utilizan.
     \item Los jugadores se numeran 1, 2, 3 y 4 alrededor de una mesa
     redonda, en sentido antihorario, y juegan en ese orden. El jugador
     1 es compañero del 3 y el 2 del 4. El orden se mantiene en las
@@ -195,7 +196,9 @@ Puntos & 6 & 8 & 8 & 10 & 10 & 12 & 12 \\
 La tabla continúa con el mismo patrón: cada dos cartas adicionales
 suman dos puntos.
 
-Quedan fuera de alcance las reglas folclóricas secundarias como los cantos de ronda o dos por shunsho.
+Quedan fuera de alcance las reglas folclóricas secundarias
+(como los cantos o las señas entre compañeros) y las interfaces
+gráficas.
 
 \section{Modelo PEAS del agente}
 
@@ -231,12 +234,16 @@ resultantes, estimado mediante búsqueda adversarial.
 
 \subsection{Notación}
 
-Los valores se codifican como $\mathcal{V}=\{1,\dots,10\}$, donde
-$1$ es A, $8$ es J, $9$ es Q y $10$ es K. Esta codificación indica
-el orden de las escaleras; el subconjunto
-$\mathcal{V}_n=\{1,\dots,7\}$ contiene los valores numéricos,
-únicos que intervienen en las sumas. Como los palos no
-influyen en el juego, una carta se identifica con su valor.
+Los valores de carta son
+$\mathcal{V}=\{\mathrm{A},2,3,4,5,6,7,\mathrm{J},\mathrm{Q},\mathrm{K}\}$,
+con ese orden para las escaleras; las cartas 8, 9 y 10 no se
+utilizan. Sea $\mathrm{sig}(v)$ el valor siguiente a $v$ en ese
+orden (por ejemplo, $\mathrm{sig}(7)=\mathrm{J}$), no definido
+para K. El subconjunto
+$\mathcal{V}_n=\{\mathrm{A},2,\dots,7\}$ contiene los valores
+numéricos, con $\mathrm{A}=1$, únicos que intervienen en las sumas.
+Como los palos no influyen en el juego, una carta se identifica
+con su valor.
 
 Un conjunto de cartas es un multiconjunto $X\in\mathbb{N}^{10}$,
 donde $X_v$ es la cantidad de cartas de valor $v$; las operaciones
@@ -330,8 +337,9 @@ posibles son:
     \item Igualación: $\{c\}$, si $M_c\ge 1$.
     \item Suma: $\{a,b\}\subseteq M$ con $a,b\in\mathcal{V}_n$,
     $c\in\mathcal{V}_n$ y $a+b=c$.
-    \item Escalera: $E(c,M)=\{c,c+1,\dots,c+q\}$, con $q\ge 1$ el
-    mayor entero tal que $M_{c+i}\ge1$ para $0\le i\le q$.
+    \item Escalera: $E(c,M)=\{c,\mathrm{sig}(c),\dots,\mathrm{sig}^q(c)\}$,
+    con $q\ge 1$ el mayor entero tal que
+    $M_{\mathrm{sig}^i(c)}\ge1$ para $0\le i\le q$.
 \end{itemize}
 
 Sea $\Gamma(c,M)$ el conjunto de estos grupos. Las capturas
@@ -556,12 +564,13 @@ Los valores son una primera propuesta, sujeta a calibración.
 
 \subsection{Ejemplo ilustrativo}
 
-Sea un estado de la ronda 1 con $u=t=1$, $H=\{1,4,7,10\}$,
-$M=\{1,2,3,4\}$, $\ell=4$, $V=\varnothing$, $\mathbf{c}=(0,0)$,
+Sea un estado de la ronda 1 con $u=t=1$,
+$H=\{\mathrm{A},4,7,\mathrm{K}\}$,
+$M=\{\mathrm{A},2,3,4\}$, $\ell=4$, $V=\varnothing$, $\mathbf{c}=(0,0)$,
 $\mathbf{p}=(0,0)$, $\mathbf{n}=(4,4,4,4)$ y $|N|=32$. Tras la
 jugada del usuario, el turno pasa al jugador 2 (rival), de modo que
-$\sigma=-1$. El $10$ no puede levantar nada (no es numérico y no hay
-otro $10$ en la mesa), por lo que puede descartarse.
+$\sigma=-1$. La K no puede levantar nada (no es numérica y no hay
+otra K en la mesa), por lo que puede descartarse.
 
 \begin{table}[ht]
 \caption{Evaluación heurística de tres acciones del ejemplo}
@@ -573,17 +582,17 @@ otro $10$ en la mesa), por lo que puede descartarse.
 \toprule
 Acción & Puntos & Cartón & Riesgo & Sinergia & $h$ \\
 \midrule
-$(1,\{1,2,3,4\})$ limpia & 2 & 5 & 0 & 0 & 3,500 \\
+$(\mathrm{A},\{\mathrm{A},2,3,4\})$ limpia & 2 & 5 & 0 & 0 & 3,500 \\
 $(4,\{4\})$ caída & 2 & 2 & 0,512 & 1 & 1,976 \\
-$(10,\varnothing)$ descarte & 0 & 0 & 0,340 & 3 & 0,521 \\
+$(\mathrm{K},\varnothing)$ descarte & 0 & 0 & 0,340 & 3 & 0,521 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 La limpia obtiene la mayor valoración, porque suma dos puntos y
 cinco cartas sin dejar mesa expuesta. La caída puntúa lo mismo,
-pero deja la mesa $\{1,2,3\}$, que el rival limpia con
-probabilidad $0{,}512$. El descarte del $10$ deja una carta
+pero deja la mesa $\{\mathrm{A},2,3\}$, que el rival limpia con
+probabilidad $0{,}512$. El descarte de la K deja una carta
 expuesta a caída (probabilidad $0{,}340$) y no gana nada.
 Estos valores se calcularon con las fórmulas anteriores y solo
 ilustran el funcionamiento de $h$.
