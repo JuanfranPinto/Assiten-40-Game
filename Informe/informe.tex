@@ -141,13 +141,17 @@ contra dos:
     redonda, en sentido antihorario, y juegan en ese orden. El jugador
     1 es compañero del 3 y el 2 del 4. El orden se mantiene en las
     dos rondas.
-    \item Se juegan dos rondas; en cada una se reparten cinco cartas
-    a cada jugador, de modo que se reparten las 40 cartas. Las cartas que
-    quedan en la mesa al terminar la ronda 1 se conservan y pueden
-    levantarse normalmente en la ronda 2, pero no hay caída entre
-    rondas: la primera carta de la ronda 2 no puede hacer caída.
-    Las cartas que queden en la mesa al terminar la ronda 2 no
-    pertenecen a ningún equipo.
+    \item Se juegan dos rondas. Al inicio de cada ronda se reparten cinco cartas
+    a cada jugador, es decir, 20 cartas por ronda. En la primera ronda se
+    reparten 20 cartas y las otras 20 quedan sin repartir; al terminarla,
+    estas últimas se mezclan con las cartas de la mesa y las capturadas
+    para realizar el segundo reparto. La mesa y las cartas capturadas se
+    conservan entre rondas. Las cartas que quedan en la mesa al terminar
+    la ronda 1 pueden levantarse normalmente en la ronda 2, pero no hay
+    caída entre rondas: la primera carta de la ronda 2 no puede hacer
+    caída. Las cartas que queden en la mesa al terminar la ronda 2 no
+    pertenecen a ningún equipo. Para este modelo, el jugador 1 inicia
+    ambas rondas y el orden de juego se mantiene.
     \item En cada turno el jugador debe jugar una carta. Si la
     carta no levanta nada, queda en la mesa.
     \item La carta jugada puede levantar cartas de la mesa de
@@ -283,7 +287,7 @@ $\ell\in\mathcal{V}\cup\{\varnothing\}$. \\
 $V$ & Cartas levantadas por ambos equipos (visibles). \\
 $\mathbf{c}=(c_A,c_B)$ & Cantidad de cartas levantadas
 por equipo (cartón). \\
-$\mathbf{p}=(p_A,p_B)$ & Puntos de cada equipo en la mano. \\
+$\mathbf{p}=(p_A,p_B)$ & Puntos por caídas y limpias acumulados; el cartón se agrega al final. \\
 $\mathbf{n}=(n_1,\dots,n_4)$ & Cantidad de cartas en la mano de
 cada jugador. \\
 $t$ & Jugador que tiene el turno. \\
@@ -296,9 +300,12 @@ La posición $u$ no cambia durante la mano, por lo que no forma
 parte del estado sino de los datos de entrada. Se cumplen las
 siguientes invariantes: $|H|=n_u$, $c_A+c_B=|V|$ y
 \begin{equation}
-|M|+|V|+\sum_{j}n_j+20(2-r)=40
+|M|+|V|+\sum_{j=1}^{4}n_j+20(2-r)=40.
 \end{equation}
-donde el último término es la cantidad de cartas aún no repartidas.
+El término $20(2-r)$ representa las cartas aún no repartidas:
+20 durante la primera ronda y ninguna durante la segunda. Al
+finalizar la primera ronda, $n_j=0$ para todos los jugadores y
+$|M|+|V|=20$.
 
 \subsection{Estado inicial}
 
@@ -313,20 +320,47 @@ es el estado visible ingresado por el usuario.
 \subsection{Observabilidad y creencia}
 
 El agente conoce $H$, $M$, $\ell$, $V$, $\mathbf{c}$, $\mathbf{p}$,
-$\mathbf{n}$, $t$ y $r$, pero no las manos de los demás jugadores.
-Las cartas no vistas son:
-\begin{equation}
-N(s)=D-H-M-V
-\end{equation}
-con $|N(s)|=40-n_u-|M|-|V|$; esta cantidad incluye las manos
-ocultas y las cartas aún por repartir. La memoria de cartas vistas
-reduce el dominio de $N(s)$ en cada turno.
+$\mathbf{n}$, $t$ y $r$, pero no las manos de los demás jugadores
+ni las cartas que aún no han sido repartidas en la primera ronda.
 
-Una creencia sobre las manos ocultas es una asignación
-$(H_j)_{j\neq u}$ con $|H_j|=n_j$ y $\sum_{j\neq u}H_j\subseteq N(s)$.
-Se considera una distribución uniforme sobre ellas; en consecuencia,
-la mano de un jugador oculto es un subconjunto uniforme de
-$n_j$ cartas de $N(s)$.
+Las cartas no vistas se definen como:
+\begin{equation}
+N(s)=D-H-M-V.
+\end{equation}
+Aquí las operaciones se realizan componente a componente sobre
+multiconjuntos. $N(s)$ contiene las cartas de las manos ocultas
+de los otros jugadores y, en la primera ronda, las cartas aún no
+repartidas. Se cumple:
+\begin{equation}
+|N(s)|=40-n_u-|M|-|V|.
+\end{equation}
+
+La memoria de cartas vistas permite reducir el conjunto de cartas
+posibles en las manos ocultas de los rivales y del compañero.
+
+Sea $\Omega(s)$ el conjunto de asignaciones posibles de cartas
+a los jugadores distintos del usuario y, en la primera ronda, al
+mazo no repartido. Cada asignación $\omega\in\Omega(s)$ cumple
+$|H_j^\omega|=n_j$ para todo $j\neq u$. Si $U^\omega$ representa
+el multiconjunto de cartas aún no repartidas, entonces:
+\begin{equation}
+\sum_{j\neq u}H_j^\omega+U^\omega=N(s),
+\qquad |U^\omega|=20(2-r).
+\end{equation}
+La igualdad componente a componente garantiza que cada carta
+disponible se asigna exactamente una vez y que no se exceden
+las cantidades de cada valor en la baraja.
+
+Se considera una distribución uniforme sobre el conjunto
+de asignaciones válidas:
+\begin{equation}
+P(\omega\mid s)=\frac{1}{|\Omega(s)|},
+\quad \omega\in\Omega(s)
+\end{equation}
+
+Por tanto, las manos ocultas se modelan mediante una distribución
+conjunta, de modo que la asignación de cartas a un jugador afecta
+las cartas disponibles para los demás jugadores.
 
 \subsection{Acciones}
 
@@ -335,44 +369,66 @@ posibles son:
 
 \begin{itemize}
     \item Igualación: $\{c\}$, si $M_c\ge 1$.
-    \item Suma: $\{a,b\}\subseteq M$ con $a,b\in\mathcal{V}_n$,
-    $c\in\mathcal{V}_n$ y $a+b=c$.
-    \item Escalera: $E(c,M)=\{c,\mathrm{sig}(c),\dots,\mathrm{sig}^q(c)\}$,
-    con $q\ge 1$ el mayor entero tal que
-    $M_{\mathrm{sig}^i(c)}\ge1$ para $0\le i\le q$.
+    \item Suma: un multiconjunto de dos cartas numéricas de la mesa
+    cuyos valores $a,b\in\mathcal{V}_n$ satisfacen $a+b=c$.
+    Se permite $a=b$ si hay al menos dos cartas de ese valor en $M$.
+    \item Escalera: $E(c,M)$ contiene una carta de cada valor de la
+    secuencia $c,\mathrm{sig}(c),\ldots,\mathrm{sig}^q(c)$ presente
+    en la mesa, donde $q\ge0$ es el mayor entero para el que
+    $M_{\mathrm{sig}^i(c)}\ge1$ para todo $0\le i\le q$.
+    La escalera solo se define si $c$ tiene valor numérico o de figura
+    en el orden establecido y $M_c\ge1$.
 \end{itemize}
 
-Sea $\Gamma(c,M)$ el conjunto de estos grupos. Las capturas
-legales son:
+Sea $\Gamma(c,M)$ el conjunto de grupos de captura posibles.
+Una captura legal consiste en seleccionar uno o varios grupos
+de captura que no compartan cartas de la mesa. Se define:
 \begin{equation}
-\mathrm{Cap}(c,M)=\Big\{K\subseteq M:\;K\neq\varnothing,\;
-K=\textstyle\sum_{g\in G}g,\ G\subseteq\Gamma(c,M)\Big\}
+\mathrm{Cap}(c,M)=
+\left\{
+K\subseteq M:
+K\neq\varnothing,\;
+K=\bigcup_{g\in G}g,\;
+G\subseteq\Gamma(c,M),\;
+g_i\cap g_j=\varnothing
+\ \forall g_i,g_j\in G,\ i\neq j
+\right\}
 \end{equation}
-es decir, las sumas de grupos cuyo resultado cabe en la mesa.
+donde los grupos se interpretan como multiconjuntos de cartas
+y la disjunción significa que no usan la misma instancia de carta
+de la mesa. Así, cada carta de la mesa se captura como máximo
+una vez en una misma jugada.
 
 Una acción es un par $a=(c,K)$, donde $K=\varnothing$ significa
-dejar la carta en la mesa. Jugar una carta es obligatorio. Aunque
-levantar es opcional, dejar en la mesa una carta que puede levantar
-es en general un error y no una estrategia confiable; por ello la
-carta se descarta solo si no puede levantar nada:
+dejar la carta en la mesa. Jugar una carta es obligatorio. En este
+modelo se adopta la regla de que, si la carta jugada puede levantar,
+debe realizarse una captura; si no puede levantar, queda en la mesa.
+Esta restricción debe ajustarse si el reglamento usado por el equipo
+permite descartar voluntariamente aun teniendo captura:
 \begin{equation}
 \mathcal{A}_t(s)=\{(c,K):c\in H_t,\ K\in\mathrm{Cap}(c,M)\}\cup
-\{(c,\varnothing):c\in H_t,\ \mathrm{Cap}(c,M)=\varnothing\}
+\{(c,\varnothing):c\in H_t,\ \mathrm{Cap}(c,M)=\varnothing\}.
 \end{equation}
-donde $H_t$ es la mano de $t$: conocida si $t=u$, y tomada de la
-creencia si $t\neq u$. Así, el jugador elige libremente qué carta
-jugar, pero si esa carta puede levantar, debe elegir una captura.
+En una determinización, $H_t$ es la mano del jugador actual;
+es conocida si $t=u$ y asignada por la creencia si $t\neq u$.
 
 \subsection{Premios por jugada}
 
 Para una acción $a=(c,K)$ con $K\neq\varnothing$ se definen:
 \begin{align}
 \chi_{\mathrm{cai}}(s,a)&=\mathbb{1}\left[\ell=c\ \wedge\ K_c\ge1\right]\\
-\chi_{\mathrm{limp}}(s,a)&=\mathbb{1}\left[K=M\right]
+\chi_{\mathrm{limp}}(s,a)&=\mathbb{1}\left[M\neq\varnothing\ \wedge\ K=M\right].
 \end{align}
-y ambos valen $0$ cuando $K=\varnothing$.
-El premio de la jugada es
-$\beta(s,a)=2\chi_{\mathrm{cai}}+2\chi_{\mathrm{limp}}$.
+Aquí $K_c$ es la cantidad de cartas de valor $c$ que se capturan
+desde la mesa; la carta jugada no forma parte de $K$. La caída
+requiere que la última carta dejada por el rival tenga valor $c$
+y que se levante al menos una carta de ese valor. La limpia ocurre
+cuando se levanta toda la mesa, siempre que no estuviera vacía.
+Ambos premios pueden acumularse. Si $K=\varnothing$, ambos
+indicadores valen $0$. El premio es:
+\begin{equation}
+\beta(s,a)=2\chi_{\mathrm{cai}}(s,a)+2\chi_{\mathrm{limp}}(s,a).
+\end{equation}
 
 \subsection{Función de transición}
 
@@ -383,9 +439,13 @@ actualiza el estado así:
     \item Si $K=\varnothing$: $M'=M+\{c\}$, $\ell'=c$ y $V$,
     $\mathbf{c}$ y $\mathbf{p}$ no cambian.
     \item Si $K\neq\varnothing$: $M'=M-K$, $\ell'=\varnothing$,
-    $V'=V+K+\{c\}$, $c_e'=c_e+|K|+1$ y $p_e'=p_e+\beta(s,a)$.
+    $V'=V+K+\{c\}$, $c_e'=c_e+|K|+1$ y
+    $p_e'=p_e+\beta(s,a)$; las componentes del otro equipo no cambian.
     \item En ambos casos: $n_t'=n_t-1$,
     $t'=(t\bmod4)+1$ y, si $t=u$, $H'=H-\{c\}$.
+    En una determinización también se elimina $c$ de la mano
+    asignada a $t$. La carta jugada se añade a $V$ únicamente
+    cuando forma parte de una captura; si no, permanece en $M$.
 \end{itemize}
 
 Los tipos de jugada se resumen en la Tabla~\ref{tab:trans}.
@@ -402,12 +462,12 @@ Tipo & Condición & Cartas & Puntos \\
 \midrule
 $T_0$ Descarte & $K=\varnothing$, $\mathrm{Cap}(c,M)=\varnothing$
 & $0$ & $0$ \\
-$T_1$ Caída & $\ell=c$, $K=\{c\}$ & $2$ & $2$ \\
-$T_2$ Suma & $K=\{a,b\}$, $a+b=c$ & $3$ & $0$ \\
-$T_3$ Igualación & $K=\{c\}$, $\ell\neq c$ & $2$ & $0$ \\
-$T_4$ Escalera & $K=E(c,M)$ & $1+|K|$ & $0$ \\
-$T_5$ Limpia & $K=M$ & $1+|M|$ & $2$ \\
-Combinadas & Suma de grupos, con premios acumulados & $1+|K|$
+$T_1$ Caída & $\ell=c$, $K_c\ge1$ & $1+|K|$ & $2$ \\
+$T_2$ Suma & $K$ contiene un par $a+b=c$ & $1+|K|$ & $0$ \\
+$T_3$ Igualación & $K$ contiene una carta de valor $c$ & $1+|K|$ & $0$ \\
+$T_4$ Escalera & $K$ contiene una secuencia ascendente & $1+|K|$ & $0$ \\
+$T_5$ Limpia & $K=M\neq\varnothing$ & $1+|M|$ & $2$ \\
+Combinadas & Capturas disjuntas; premios acumulables & $1+|K|$
 & $\beta$ \\
 \bottomrule
 \end{tabular}
@@ -415,12 +475,46 @@ Combinadas & Suma de grupos, con premios acumulados & $1+|K|$
 
 \subsection{Evento de reparto}
 
-Cuando $\sum_j n_j=0$ y $r=1$ se produce un evento de azar:
-$r'=2$, $\mathbf{n}'=(5,5,5,5)$, el usuario recibe cinco cartas
-tomadas uniformemente de $N(s)$, la mesa se conserva ($M'=M$) y
-$\ell'=\varnothing$, porque no hay caída entre rondas.
-Como cada ronda tiene 20 jugadas, el turno regresa al
-jugador 1, que abre la ronda.
+El juego se desarrolla en dos rondas. Al finalizar la primera ronda,
+se realiza un evento de reparto que actualiza las manos de los
+cuatro jugadores sin modificar las cartas que permanecen en la mesa
+ni las capturas previamente realizadas.
+
+Al terminar la primera ronda, las manos de los cuatro jugadores
+están vacías. Sea $D_1$ el conjunto de cartas disponibles para el
+segundo reparto. Como las cartas de la mesa se conservan y las
+capturadas se retiran, se define:
+\begin{equation}
+D_1=D-M-V.
+\end{equation}
+En ese momento $|M|+|V|=20$, por lo que $|D_1|=20$.
+
+El conjunto $D_1$ se distribuye entre los cuatro jugadores,
+asignando cinco cartas a cada uno:
+\begin{equation}
+|H_i^{(2)}|=5,\quad i\in\{1,2,3,4\}
+\end{equation}
+y a que las manos asignadas particionen el conjunto disponible:
+\begin{equation}
+\sum_{i=1}^{4}H_i^{(2)}=D_1,
+\qquad H_i^{(2)}\cap H_j^{(2)}=\varnothing
+\quad (i\neq j),
+\end{equation}
+donde la disjunción se entiende sobre instancias de cartas.
+
+La transición conserva la mesa $M$, las cartas capturadas $V$,
+el cartón $\mathbf{c}$ y los puntos acumulados $\mathbf{p}$.
+Se asignan las manos $H_i^{(2)}$ y se establecen $n_i'=5$ para
+todos los jugadores. Para impedir una caída entre rondas, se
+reinicia la referencia de la última carta: $\ell'=\varnothing$.
+La ronda pasa a $r'=2$ y el turno se fija en $t'=1$, que es el
+jugador que inicia la segunda ronda según la regla adoptada.
+
+El evento de reparto se representa mediante:
+\begin{equation}
+T_{\mathrm{reparto}}(s)=s'
+\end{equation}
+donde $s'$ es el estado resultante de la segunda ronda.
 
 \subsection{Cartón y terminación}
 
@@ -466,10 +560,11 @@ el valor esperado de cada carta. \cite{ginsberg2001}
 \section{Función de utilidad}
 
 La utilidad se define desde la perspectiva del equipo $A$
-(usuario y compañero) sobre estados terminales, con los puntos
-$p_A$ y $p_B$ ya incluyendo el cartón:
+(usuario y compañero) sobre estados terminales. Los componentes
+$p_A$ y $p_B$ acumulan únicamente los puntos obtenidos por caída
+y limpia; el cartón se agrega al terminar la mano:
 \begin{equation}
-U(s)=p_A-p_B
+U(s)=p_A-p_B+g(c_A)-g(c_B).
 \end{equation}
 
 La utilidad del equipo $B$ es $-U(s)$, por lo que el juego es de
@@ -479,14 +574,58 @@ ordena las cartas de la mano por este valor.
 
 \section{Función heurística inicial}
 
-Para limitar la profundidad de búsqueda se evalúan los estados no
-terminales con una función lineal de cuatro términos:
+Para limitar la profundidad de búsqueda, los estados no terminales
+se evalúan mediante una función heurística lineal que combina
+la ventaja de puntuación, el valor estratégico de las cartas,
+el riesgo de favorecer al equipo rival y la coordinación con
+el compañero.
+
+La función heurística se define como:
 \begin{equation}
-h(s)=w_1\,\mathrm{Puntos}(s)+w_2\,\mathrm{Cart\acute{o}n}(s)
--w_3\,\mathrm{Riesgo}(s)+w_4\,\mathrm{Sinergia}(s)
+h(s)=
+w_1\,\mathrm{Puntos}(s)
++w_2\,\mathrm{Carton}(s)
+-w_3\,\mathrm{Riesgo}(s)
++w_4\,\mathrm{Sinergia}(s)
+\label{eq:heuristica}
 \end{equation}
-con $h(s)=U(s)$ si $\mathrm{Terminal}(s)$. La función se evalúa
-desde la perspectiva del equipo $A$ y se expresa en puntos esperados.
+
+El término de riesgo se define mediante:
+\begin{equation}
+\mathrm{Riesgo}(s)=
+P_{\mathrm{rival}}(\mathrm{caida}\mid s)P_{\mathrm{cai}}
++
+P_{\mathrm{rival}}(\mathrm{limpia}\mid s)P_{\mathrm{limp}}
+\label{eq:riesgo}
+\end{equation}
+
+donde $P_{\mathrm{rival}}(\mathrm{caida}\mid s)$ y
+$P_{\mathrm{rival}}(\mathrm{limpia}\mid s)$ representan las
+probabilidades de que el equipo rival obtenga puntos por caída
+o limpia, respectivamente. Los valores $P_{\mathrm{cai}}$ y
+$P_{\mathrm{limp}}$ corresponden a las recompensas asociadas
+a dichos eventos.
+
+La función se evalúa desde la perspectiva del equipo $A$.
+$\mathrm{Puntos}(s)=p_A-p_B$ representa la diferencia de puntos
+por caída y limpia ya obtenidos, sin incluir el cartón.
+$\mathrm{Carton}(s)=c_A-c_B$ representa la diferencia de cartas
+capturadas como aproximación al cartón final, y
+$\mathrm{Sinergia}(s)$ evalúa las oportunidades de coordinación
+con el compañero.
+
+Los pesos $w_1,w_2,w_3,w_4$ son parámetros iniciales que
+determinan la importancia relativa de cada componente.
+Estos valores deberán ajustarse mediante experimentación
+y evaluación del desempeño del agente.
+
+En los estados terminales se utiliza la utilidad real del juego:
+\begin{equation}
+h(s)=U(s), \quad \text{si } \mathrm{Terminal}(s)
+\end{equation}
+mientras que en los estados no terminales se emplea la
+aproximación heurística definida en la Ecuación
+\eqref{eq:heuristica}.
 
 \subsection{Términos}
 
@@ -495,45 +634,43 @@ El jugador $t$ es quien puede aprovechar la mesa dejada por la
 jugada anterior.
 
 \begin{enumerate}
-    \item[1.] \textbf{Puntos:} $\mathrm{Puntos}=p_A-p_B$, puntos
-    de caída, limpia y cartón ya obtenidos.
-    \item[2.] \textbf{Cartón:} $\mathrm{Cart\acute{o}n}=c_A-c_B$,
-    diferencia de cartas levantadas.
-    \item[3.] \textbf{Riesgo:} riesgo neto del equipo $A$ de que
-    el jugador $t$ puntúe con la mesa actual:
+    \item[1.] \textbf{Puntos:} $\mathrm{Puntos}(s)=p_A-p_B$,
+    diferencia de puntos por caída y limpia ya obtenidos; no incluye
+    el cartón, que se agrega mediante la utilidad terminal.
+    \item[2.] \textbf{Cartón:} $\mathrm{Carton}(s)=c_A-c_B$,
+    diferencia de cartas levantadas. Es una aproximación lineal al
+    puntaje final del cartón y puede ajustarse con pruebas.
+    \item[3.] \textbf{Riesgo:} recompensa esperada que podría
+    obtener el equipo rival en una oportunidad inmediata de caída
+    o limpia. Se define como:
     \begin{equation}
-    \mathrm{Riesgo}=-\sigma(t)\big(P_{\mathrm{cai}}(s)
-    +P_{\mathrm{limp}}(s)\big)
+    \mathrm{Riesgo}(s)=
+    2P_{\mathrm{rival}}(\mathrm{caida}\mid s)
+    +2P_{\mathrm{rival}}(\mathrm{limpia}\mid s).
     \end{equation}
-    Es positivo cuando mueve un rival y negativo (oportunidad)
-    cuando mueve el usuario o su compañero. Aquí
-    $P_{\mathrm{cai}}$ es la probabilidad de que $t$ pueda hacer
-    caída: $0$ si $\ell=\varnothing$; $\mathbb{1}[H_\ell\ge1]$ si
-    $t=u$; y si $t\neq u$,
-    \begin{equation}
-    P_{\mathrm{cai}}=1-\binom{|N|-N_\ell}{n_t}\Big/\binom{|N|}{n_t}
-    \end{equation}
-    Sea $W(M)=\{v\in\mathcal{V}:M\in\mathrm{Cap}(v,M)\}$ el conjunto
-    de valores que limpian la mesa. $P_{\mathrm{limp}}$ es la
-    probabilidad de que $t$ tenga alguno: $0$ si $M=\varnothing$;
-    $\mathbb{1}[\exists v\in W(M):H_v\ge1]$ si $t=u$; y si $t\neq u$,
-    \begin{equation}
-    P_{\mathrm{limp}}=1-\binom{|N|-\sum_{v\in W(M)}N_v}{n_t}\Big/
-    \binom{|N|}{n_t}
-    \end{equation}
+    Las probabilidades representan la posibilidad de que el rival
+    consiga esos premios en su próxima oportunidad de juego.
+    Se estiman a partir de las cartas visibles y de la distribución
+    de creencia sobre las manos ocultas. El término se resta en
+    la heurística, por lo que un riesgo mayor reduce la evaluación
+    desde la perspectiva del equipo $A$.
     \item[4.] \textbf{Sinergia:} potencial de la mano del usuario,
     \begin{equation}
-    \mathrm{Sinergia}=n_{\mathrm{cap}}+\tfrac12\,n_{\mathrm{suma}}
+    \mathrm{Sinergia}(s)=n_{\mathrm{cap}}+
+    \tfrac12 n_{\mathrm{suma}},
     \end{equation}
-    donde $n_{\mathrm{cap}}$ es el número de cartas de $H$ con
-    $\mathrm{Cap}(c,M)\neq\varnothing$ y $n_{\mathrm{suma}}$ el
-    número de ternas $(a,b,c)$ de cartas distintas de $H$, todas
-    numéricas, con $a+b=c$ (por ejemplo, $2$, $5$ y $7$).
+    donde $n_{\mathrm{cap}}$ es el número de cartas de $H$ que
+    permiten alguna captura sobre $M$, y $n_{\mathrm{suma}}$ es
+    el número de combinaciones de instancias de cartas numéricas
+    en $H$ que permiten formar una suma (por ejemplo, cartas 2,
+    5 y 7).
 \end{enumerate}
 
-Las probabilidades de $P_{\mathrm{cai}}$ y $P_{\mathrm{limp}}$ son
-exactas bajo la creencia uniforme: la mano de $t$ es un subconjunto
-aleatorio de $n_t$ cartas de $N(s)$.
+Las probabilidades de caída y limpia pueden calcularse por
+enumeración de las asignaciones de cartas compatibles con $\Omega(s)$
+o estimarse mediante muestreo de la creencia. La exactitud depende
+de que se enumeren todas las asignaciones válidas y de que el modelo
+de distribución uniforme sea adecuado.
 
 \subsection{Pesos iniciales}
 
@@ -564,56 +701,111 @@ Los valores son una primera propuesta, sujeta a calibración.
 
 \subsection{Ejemplo ilustrativo}
 
-Sea un estado de la ronda 1 con $u=t=1$,
-$H=\{\mathrm{A},4,7,\mathrm{K}\}$,
-$M=\{\mathrm{A},2,3,4\}$, $\ell=4$, $V=\varnothing$, $\mathbf{c}=(0,0)$,
-$\mathbf{p}=(0,0)$, $\mathbf{n}=(4,4,4,4)$ y $|N|=32$. Tras la
-jugada del usuario, el turno pasa al jugador 2 (rival), de modo que
-$\sigma=-1$. La K no puede levantar nada (no es numérica y no hay
-otra K en la mesa), por lo que puede descartarse.
+Se considera un estado intermedio de la primera ronda, después
+de que cada jugador haya realizado un turno, con el jugador 1
+nuevamente en turno y una mano de cuatro cartas:
+\begin{equation}
+H=\{\mathrm{A},4,7,\mathrm{K}\}
+\end{equation}
 
-\begin{table}[ht]
-\caption{Evaluación heurística de tres acciones del ejemplo}
-\label{tab:ejemplo}
-\centering
-\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{p{3.6cm}rrrrr}
-\toprule
-Acción & Puntos & Cartón & Riesgo & Sinergia & $h$ \\
-\midrule
-$(\mathrm{A},\{\mathrm{A},2,3,4\})$ limpia & 2 & 5 & 0 & 0 & 3,500 \\
-$(4,\{4\})$ caída & 2 & 2 & 0,512 & 1 & 1,976 \\
-$(\mathrm{K},\varnothing)$ descarte & 0 & 0 & 0,340 & 3 & 0,521 \\
-\bottomrule
-\end{tabular}
-\end{table}
+La mesa contiene:
+\begin{equation}
+M=\{\mathrm{A},2,3,4\}
+\end{equation}
 
-La limpia obtiene la mayor valoración, porque suma dos puntos y
-cinco cartas sin dejar mesa expuesta. La caída puntúa lo mismo,
-pero deja la mesa $\{\mathrm{A},2,3\}$, que el rival limpia con
-probabilidad $0{,}512$. El descarte de la K deja una carta
-expuesta a caída (probabilidad $0{,}340$) y no gana nada.
-Estos valores se calcularon con las fórmulas anteriores y solo
-ilustran el funcionamiento de $h$.
+Se considera que no existen cartas capturadas previamente,
+que las puntuaciones por caídas y limpias de ambos equipos son
+iguales, que $\ell=4$, $\mathbf{c}=\mathbf{p}=(0,0)$ y que
+$\mathbf{n}=(4,4,4,4)$. La mesa y las manos suman 20 cartas
+repartidas en la primera ronda; las otras 20 permanecen sin
+repartir. El conjunto de cartas no vistas contiene las manos
+ocultas y esas cartas aún no repartidas. La mano $H$ corresponde
+al jugador 1, que está nuevamente en turno.
+
+Para ilustrar las alternativas, jugar A permite levantar la
+secuencia A, 2, 3 y 4 de la mesa mediante escalera, realizando
+una limpia; jugar 4 permite capturar la carta 4 por igualación
+y las cartas A y 3 por suma. Como $\ell=4$, esta segunda acción
+puede además obtener caída si se levanta una carta de valor 4.
+La legalidad concreta de cada captura se determina por
+$\mathrm{Cap}(c,M)$.
+
+Cada acción produce un estado sucesor diferente. La evaluación
+de dichos estados se realiza mediante la función heurística:
+\begin{equation}
+h(s)=
+w_1\,\mathrm{Puntos}(s)
++w_2\,\mathrm{Carton}(s)
+-w_3\,\mathrm{Riesgo}(s)
++w_4\,\mathrm{Sinergia}(s)
+\end{equation}
+
+La acción de captura puede incrementar la puntuación del
+equipo y reducir la cantidad de cartas disponibles en la
+mesa para posibles capturas rivales. Por otra parte, una
+acción que deja cartas expuestas puede incrementar el riesgo
+de que el equipo contrario obtenga puntos en turnos posteriores.
+
+En el modelo adoptado, el descarte solo se considera legal
+cuando la carta jugada no permite capturar. Si el reglamento
+permite descartar aun existiendo captura, debe ampliarse
+$\mathcal{A}_t(s)$ para incluir también esas acciones.
+
+La comparación cuantitativa entre acciones requiere estimar
+las probabilidades de caída y limpia a partir de las cartas
+visibles y de las posibles distribuciones de cartas ocultas.
+Asimismo, los pesos de la función heurística deben establecerse
+y justificarse antes de presentar resultados numéricos.
+
+Este ejemplo ilustra cómo la función heurística permite comparar
+estados sucesores considerando tanto los beneficios inmediatos
+como los riesgos y las oportunidades estratégicas futuras.
 
 \section{Conclusiones}
 
-Se formalizó el problema de recomendar jugadas en el cuarenta:
-estado con puntajes y cartones de ambos equipos, turno y posición
-del usuario, acciones como pares carta-captura, transiciones,
-creencia sobre las manos ocultas con memoria de cartas vistas,
-puntaje del cartón y prueba de terminación.
+La formalización del juego del 40 como un problema de búsqueda
+adversarial permite establecer una base matemática para el
+desarrollo de un agente inteligente capaz de seleccionar
+acciones considerando tanto sus consecuencias inmediatas
+como sus efectos estratégicos futuros.
 
-Se definió la utilidad del equipo del usuario como diferencia de
-puntos al cierre de la mano, y una función heurística lineal de
-cuatro términos (puntos, cartón, riesgo y sinergia) con pesos
-iniciales basados en el valor en puntos de cada elemento del juego.
-\cite{shannon1950}
+La representación del estado incorpora la mano del jugador,
+las cartas presentes en la mesa, las capturas realizadas,
+las puntuaciones acumuladas, el turno y la información
+disponible sobre las cartas observadas. Debido a que las manos
+de los demás jugadores son parcialmente desconocidas, el
+modelo contempla una distribución de creencias sobre las
+posibles asignaciones de cartas ocultas.
 
-Como trabajo futuro se propone implementar los motores de búsqueda
-sobre esta formalización, calibrar los pesos mediante partidas
-simuladas y evaluar las recomendaciones del asistente.
+La definición de acciones legales y de las funciones de
+transición constituye un elemento fundamental para garantizar
+que el agente genere jugadas compatibles con las reglas del
+juego. Asimismo, la función heurística propuesta permite
+evaluar estados no terminales mediante la combinación de
+ventaja de puntuación, valor estratégico de las cartas,
+riesgo de puntuación rival y coordinación con el compañero.
+
+El uso de algoritmos de búsqueda como Minimax y poda
+Alfa-Beta constituye una alternativa para explorar las
+consecuencias de las decisiones y seleccionar acciones
+estratégicas. Sin embargo, la presencia de información
+oculta y el crecimiento del espacio de búsqueda representan
+limitaciones que deben considerarse en la implementación.
+
+La propuesta constituye una base para el desarrollo
+experimental del agente. Como trabajo futuro se plantea
+implementar las funciones de transición y evaluación,
+ajustar los pesos heurísticos mediante pruebas, comparar
+el desempeño con estrategias basadas en reglas y analizar
+el número de nodos explorados, el tiempo de ejecución
+y la calidad de las decisiones obtenidas.
+
+Finalmente, el desarrollo de un agente para juegos con
+información imperfecta evidencia la importancia de combinar
+modelos matemáticos, estrategias de búsqueda y estimaciones
+probabilísticas. La evaluación experimental permitirá
+determinar la efectividad de estas técnicas y sus posibles
+limitaciones en escenarios reales de juego.
 
 \begin{thebibliography}{9}
 
